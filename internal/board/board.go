@@ -5,6 +5,14 @@ import (
 	"strings"
 )
 
+const (
+	colorRed   = "\033[91m"
+	colorBlue  = "\033[94m"
+	colorGreen = "\033[32;1m"
+	colorDim   = "\033[2m"
+	colorReset = "\033[0m"
+)
+
 type Board struct {
 	Cells []string
 	Size  int
@@ -29,20 +37,56 @@ func (b *Board) IsTaken(cell int) bool {
 	return b.Cells[cell-1] != ""
 }
 
-func cellContent(b Board, i int) string {
-	if b.Cells[i] == "" {
-		return fmt.Sprintf("%d", i+1)
+func cellContent(b Board, i int, color bool, winning []int) string {
+	cell := b.Cells[i]
+
+	isWinning := false
+	for _, w := range winning {
+		if w == i {
+			isWinning = true
+			break
+		}
 	}
-	return b.Cells[i]
+
+	if cell == "" {
+		num := fmt.Sprintf("%d", i+1)
+		if color {
+			return colorDim + num + colorReset
+		}
+		return num
+	}
+
+	if color {
+		if isWinning {
+			return colorGreen + cell + colorReset
+		}
+		if cell == "X" {
+			return colorRed + cell + colorReset
+		}
+		return colorBlue + cell + colorReset
+	}
+	return cell
 }
 
 func (b Board) Print() {
+	b.PrintWithOptions(false, false, nil)
+}
+
+func (b Board) PrintColor() {
+	b.PrintWithOptions(true, false, nil)
+}
+
+func (b Board) PrintWithOptions(color bool, big bool, winning []int) {
 	size := b.Size
+	if big {
+		printBig(b, color, winning)
+		return
+	}
 	for row := 0; row < size; row++ {
 		line := ""
 		for col := 0; col < size; col++ {
 			i := row*size + col
-			line += fmt.Sprintf(" %s ", cellContent(b, i))
+			line += fmt.Sprintf(" %s ", cellContent(b, i, color, winning))
 			if col < size-1 {
 				line += "|"
 			}
@@ -98,4 +142,64 @@ func (b Board) IsFull() bool {
 		}
 	}
 	return true
+}
+
+func printBig(b Board, color bool, winning []int) {
+	size := b.Size
+	xGlyph := []string{"X   X", "  X  ", "X   X"}
+	oGlyph := []string{" OOO ", "O   O", " OOO "}
+
+	for row := 0; row < size; row++ {
+		for line := 0; line < 3; line++ {
+			out := ""
+			for col := 0; col < size; col++ {
+				i := row*size + col
+				cell := b.Cells[i]
+
+				isWinning := false
+				for _, w := range winning {
+					if w == i {
+						isWinning = true
+						break
+					}
+				}
+
+				var content string
+				if cell == "X" {
+					content = xGlyph[line]
+					if color {
+						if isWinning {
+							content = colorGreen + content + colorReset
+						} else {
+							content = colorRed + content + colorReset
+						}
+					}
+				} else if cell == "O" {
+					content = oGlyph[line]
+					if color {
+						if isWinning {
+							content = colorGreen + content + colorReset
+						} else {
+							content = colorBlue + content + colorReset
+						}
+					}
+				} else {
+					if line == 1 {
+						content = fmt.Sprintf("  %d  ", i+1)
+					} else {
+						content = "     "
+					}
+				}
+
+				out += content
+				if col < size-1 {
+					out += "|"
+				}
+			}
+			fmt.Println(out)
+		}
+		if row < size-1 {
+			fmt.Println(strings.Repeat("-----+", size-1) + "-----")
+		}
+	}
 }

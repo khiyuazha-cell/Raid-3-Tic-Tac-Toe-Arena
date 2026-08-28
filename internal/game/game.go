@@ -10,10 +10,11 @@ import (
 )
 
 type Stats struct {
-	Games int
-	WinsX int
-	WinsO int
-	Draws int
+	Games     int
+	WinsX     int
+	WinsO     int
+	Draws     int
+	MovesThis int
 }
 
 func Run(cfg cli.Config) {
@@ -22,10 +23,11 @@ func Run(cfg cli.Config) {
 
 	for {
 		b.Reset()
+		stats.MovesThis = 0
 		current := cfg.First
 		playGame(&b, cfg, current, &stats)
 
-		printStats(stats)
+		printStats(stats, cfg.Verbose)
 
 		fmt.Print("Play again? (y/n): ")
 		var answer string
@@ -40,13 +42,16 @@ func playGame(b *board.Board, cfg cli.Config, first string, stats *Stats) {
 	current := first
 
 	for {
-		b.Print()
+		b.PrintWithOptions(cfg.Color, cfg.Big, nil) // ← было b.Print()
 
 		var cell int
 
 		if cfg.Mode == "ai" && current == "O" {
 			cell = ai.GetMove(*b)
 			fmt.Printf("O plays %d\n", cell)
+			if cfg.Verbose {
+				fmt.Printf("AI: played %d\n", cell)
+			}
 		} else {
 			name := cfg.NameX
 			if current == "O" {
@@ -56,10 +61,11 @@ func playGame(b *board.Board, cfg cli.Config, first string, stats *Stats) {
 		}
 
 		b.Place(cell, current)
+		stats.MovesThis++
 
-		win, _ := b.CheckWin(current)
+		win, winLine := b.CheckWin(current) // ← было win, _
 		if win {
-			b.Print()
+			b.PrintWithOptions(cfg.Color, cfg.Big, winLine) // ← было b.Print()
 			name := cfg.NameX
 			if current == "O" {
 				name = cfg.NameO
@@ -75,7 +81,7 @@ func playGame(b *board.Board, cfg cli.Config, first string, stats *Stats) {
 		}
 
 		if b.IsFull() {
-			b.Print()
+			b.PrintWithOptions(cfg.Color, cfg.Big, nil) // ← было b.Print()
 			fmt.Println("Draw!")
 			stats.Draws++
 			stats.Games++
@@ -113,13 +119,20 @@ func getInput(b *board.Board, name string, size int) int {
 	}
 }
 
-func printStats(stats Stats) {
+func printStats(stats Stats, verbose bool) {
 	fmt.Println("=== Stats ===")
 	fmt.Printf("Games: %d   X: %d   O: %d   Draws: %d\n",
 		stats.Games, stats.WinsX, stats.WinsO, stats.Draws)
+
+	if verbose && stats.Games > 0 {
+		winRateX := stats.WinsX * 100 / stats.Games
+		winRateO := stats.WinsO * 100 / stats.Games
+		fmt.Printf("Moves this game: %d   Win rate — X: %d%%  O: %d%%\n",
+			stats.MovesThis, winRateX, winRateO)
+	}
 }
 
 func Exit(stats Stats) {
-	printStats(stats)
+	printStats(stats, false)
 	os.Exit(0)
 }
